@@ -2,3 +2,4 @@
 collections:
   - name: community.general
     version: ">=3.6.0"
+  - name: ansible.posix

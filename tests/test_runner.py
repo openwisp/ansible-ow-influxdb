@@ -113,3 +113,11 @@ class TestRunner(unittest.TestCase):
         env = call.call_args.kwargs["env"]
         self.assertEqual(env["INFLUXDB_USER_USERNAME"], "")
         self.assertEqual(env["INFLUXDB_USER_PASSWORD"], "")
+
+    def test_role_collections_are_declared(self):
+        requirements = yaml.safe_load(
+            Path("molecule/resources/requirements.yml").read_text()
+        )
+        collections = requirements["collections"]
+        names = {collection["name"] for collection in collections}
+        self.assertIn("ansible.posix", names)
