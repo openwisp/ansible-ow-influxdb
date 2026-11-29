@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       AI_REVIEW_CACHE_GLOB: molecule/resources/requirements.yml
+      MOLECULE_DISTRO: ${{ matrix.distro }}
     concurrency:
       group: ci-build-${{ github.repository }}-${{ github.event.pull_request.number || github.run_id }}-${{ matrix.distro }}
       cancel-in-progress: true

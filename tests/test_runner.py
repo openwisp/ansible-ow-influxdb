@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import yaml
+
 
 class TestRunner(unittest.TestCase):
     def test_default_scenario_sets_role_and_review_defaults(self):
@@ -73,3 +75,10 @@ class TestRunner(unittest.TestCase):
                     self.assertEqual(runner["main"](), 0)
         env = call.call_args.kwargs["env"]
         self.assertEqual(env["MOLECULE_DISTRO"], "debian13")
+
+    def test_review_distribution_uses_the_selected_matrix_row(self):
+        workflow = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())
+        self.assertEqual(
+            workflow["jobs"]["test"]["env"]["MOLECULE_DISTRO"],
+            "${{ matrix.distro }}",
+        )
