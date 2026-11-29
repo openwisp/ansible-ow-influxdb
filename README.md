@@ -27,9 +27,9 @@ If you haven't installed docker yet, you need to install it (example for Debian/
 
     sudo apt install docker.io
 
-**Step 3**: Install molecule and dependencies
+**Step 3**: Install Molecule and dependencies
 
-    pip install -r requirements-test.txt
+    ./install-ci-deps.sh
 
 **Step 4**: Download docker images
 
@@ -40,9 +40,13 @@ If you haven't installed docker yet, you need to install it (example for Debian/
 
 **Step 5**: Run molecule test
 
-    molecule test -s local
+    ./runtests --scenario-name=local
 
 If you don't get any error message it means that the tests ran successfully without errors.
+
+For a focused check without a container, run `./runtests --syntax-check`.
+Run `./runtests` for the default Molecule scenario, which uses Ubuntu 24.04 unless
+`MOLECULE_DISTRO` selects another supported distribution.
 
 **ProTip:** Use `molecule test --destroy=never` to speed up subsequent test runs.
 
