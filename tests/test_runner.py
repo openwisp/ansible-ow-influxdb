@@ -82,3 +82,34 @@ class TestRunner(unittest.TestCase):
             workflow["jobs"]["test"]["env"]["MOLECULE_DISTRO"],
             "${{ matrix.distro }}",
         )
+
+    def test_review_uses_selected_matrix_authentication(self):
+        runner = runpy.run_path("runtests")
+        workflow = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())
+        rows = workflow["jobs"]["test"]["strategy"]["matrix"]["include"]
+        selected = next(row for row in rows if row["distro"] == "debian12")
+        environment = {"MOLECULE_DISTRO": "debian12"}
+        with patch.dict(os.environ, environment, clear=True):
+            with patch.object(sys, "argv", ["runtests"]):
+                with patch("subprocess.call", return_value=0) as call:
+                    self.assertEqual(runner["main"](), 0)
+        env = call.call_args.kwargs["env"]
+        username = selected["influxdb_user_username"]
+        password = selected["influxdb_user_password"]
+        self.assertTrue(env.get("INFLUXDB_USER_USERNAME") == username)
+        self.assertTrue(env.get("INFLUXDB_USER_PASSWORD") == password)
+
+    def test_explicit_authentication_is_preserved(self):
+        runner = runpy.run_path("runtests")
+        selected = {
+            "MOLECULE_DISTRO": "debian12",
+            "INFLUXDB_USER_USERNAME": "",
+            "INFLUXDB_USER_PASSWORD": "",
+        }
+        with patch.dict(os.environ, selected, clear=True):
+            with patch.object(sys, "argv", ["runtests"]):
+                with patch("subprocess.call", return_value=0) as call:
+                    self.assertEqual(runner["main"](), 0)
+        env = call.call_args.kwargs["env"]
+        self.assertEqual(env["INFLUXDB_USER_USERNAME"], "")
+        self.assertEqual(env["INFLUXDB_USER_PASSWORD"], "")

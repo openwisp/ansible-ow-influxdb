@@ -7,6 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import yaml
 from openwisp_utils.test import runner
 
 
@@ -34,6 +35,18 @@ def main():
         # Reviews do not inherit the CI matrix distribution.
         if not env.get("MOLECULE_DISTRO"):
             env["MOLECULE_DISTRO"] = "ubuntu2404"
+        # Read test-only matrix settings locally rather than exposing passwords
+        # through reusable workflow outputs.
+        workflow = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())
+        rows = workflow["jobs"]["test"]["strategy"]["matrix"]["include"]
+        for row in rows:
+            if row["distro"] != env["MOLECULE_DISTRO"]:
+                continue
+            for key in ("INFLUXDB_USER_USERNAME", "INFLUXDB_USER_PASSWORD"):
+                value = row.get(key.lower())
+                if key not in env and value is not None:
+                    env[key] = str(value)
+            break
         env["ANSIBLE_ROLES_PATH"] = os.pathsep.join(
             filter(None, (roles, env.get("ANSIBLE_ROLES_PATH")))
         )
