@@ -29,7 +29,8 @@ If you haven't installed docker yet, you need to install it (example for Debian/
 
 **Step 3**: Install Molecule and dependencies
 
-    ./install-ci-deps.sh
+    python -m pip install -r requirements-test.txt
+    ansible-galaxy collection install -r molecule/resources/requirements.yml
 
 **Step 4**: Download docker images
 
@@ -38,7 +39,7 @@ If you haven't installed docker yet, you need to install it (example for Debian/
     docker pull geerlingguy/docker-debian12-ansible:latest
     docker pull geerlingguy/docker-debian13-ansible:latest
 
-**Step 5**: Run molecule test
+**Step 5**: Run tests
 
     ./runtests --scenario-name=local
 
@@ -47,8 +48,6 @@ If you don't get any error message it means that the tests ran successfully with
 For a focused check without a container, run `./runtests --syntax-check`.
 Run `./runtests` for the default Molecule scenario, which uses Ubuntu 24.04 unless
 `MOLECULE_DISTRO` selects another supported distribution.
-
-**ProTip:** Use `molecule test --destroy=never` to speed up subsequent test runs.
 
 ## Role Variables
 
