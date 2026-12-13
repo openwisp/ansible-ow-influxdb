@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Run reviewed Molecule scenarios or the focused Ansible syntax check."""
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+from openwisp_utils.test import runner
+
+
+def main():
+    try:
+        labels, flags = runner.parse_test_arguments(
+            sys.argv[1:],
+            allowed_flags=(
+                "--scenario-name=default",
+                "--scenario-name=local",
+                "--syntax-check",
+            ),
+        )
+        if labels or len(flags) > 1:
+            raise runner.InvalidTestArgument("Unsupported test argument")
+    except runner.InvalidTestArgument as error:
+        print(error, file=sys.stderr)
+        return 2
+
+    with tempfile.TemporaryDirectory(prefix="openwisp-role.") as roles:
+        Path(roles, "openwisp.influxdb").symlink_to(
+            Path.cwd(), target_is_directory=True
+        )
+        env = os.environ.copy()
+        # Reviews do not inherit the CI matrix distribution.
+        if not env.get("MOLECULE_DISTRO"):
+            env["MOLECULE_DISTRO"] = "ubuntu2404"
+        # Read test-only matrix settings locally rather than exposing passwords
+        # through reusable workflow outputs.
+        workflow = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())
+        rows = workflow["jobs"]["test"]["strategy"]["matrix"]["include"]
+        for row in rows:
+            if row["distro"] != env["MOLECULE_DISTRO"]:
+                continue
+            for key in ("INFLUXDB_USER_USERNAME", "INFLUXDB_USER_PASSWORD"):
+                value = row.get(key.lower())
+                if key not in env and value is not None:
+                    env[key] = str(value)
+            break
+        env["ANSIBLE_ROLES_PATH"] = os.pathsep.join(
+            filter(None, (roles, env.get("ANSIBLE_ROLES_PATH")))
+        )
+        cache_root = env.get("CI_DEPS_CACHE")
+        if not cache_root:
+            cache_root = Path.home() / ".cache" / "ci-deps"
+        existing = env.get("ANSIBLE_COLLECTIONS_PATH") or os.pathsep.join(
+            (
+                str(Path.home() / ".ansible" / "collections"),
+                "/usr/share/ansible/collections",
+            )
+        )
+        env["ANSIBLE_COLLECTIONS_PATH"] = os.pathsep.join(
+            (str(Path(cache_root) / "ansible-collections"), existing)
+        )
+        if flags == ["--syntax-check"]:
+            command = [
+                "ansible-playbook",
+                "--syntax-check",
+                "-i",
+                "localhost,",
+                "molecule/resources/converge.yml",
+            ]
+        else:
+            command = ["molecule", "test", *flags]
+        return subprocess.call(command, env=env)
+
+
+if __name__ == "__main__":
+    # Run the runner's own tests here so importing main in those tests cannot recurse.
+    if sys.argv[1:] in (
+        [],
+        ["--scenario-name=default"],
+        ["--scenario-name=local"],
+        ["--runner-tests"],
+    ):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_runner.py",
+            ]
+        )
+        if result.returncode or sys.argv[1:] == ["--runner-tests"]:
+            sys.exit(result.returncode)
+    sys.exit(main())
